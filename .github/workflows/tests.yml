@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '23 6 * * 1' # new advisories, even without changes
 
 permissions:
   contents: read
@@ -48,3 +50,6 @@ jobs:
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
           npm run build
+
+      - name: Check JavaScript dependencies for known vulnerabilities
+        run: npm audit --audit-level=high
