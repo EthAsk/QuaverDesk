@@ -9,6 +9,11 @@ version (1.1.0) adds features, and a major version (2.0.0) may need changes on y
 
 ## Unreleased
 
+## 1.4.2 (8 December 2026)
+
+- **Security updates:** the passkey libraries updated to fix published vulnerabilities. Run `sudo quaverdesk-deploy`
+  as usual. Existing passkeys keep working.
+
 ## 1.4.1 (30 November 2026)
 
 - **Security updates:** Laravel 13.44.1, Symfony components and the passkey libraries updated to fix published
