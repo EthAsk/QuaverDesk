@@ -1,6 +1,6 @@
 {{-- The phone docked in the corner of every app page. Turbo keeps this element (and its calls) across page changes. --}}
 <aside id="phone" class="phone-window phone-dock" data-docked data-turbo-permanent data-open="false"
-       data-token-url="{{ route('softphone.token') }}" data-park-url="{{ route('softphone.park') }}" aria-label="Phone">
+       data-token-url="{{ route('softphone.token') }}" data-park-url="{{ route('softphone.park') }}" data-contacts-url="{{ route('contacts.search') }}" aria-label="Phone">
     <div class="dock-bar">
         <button type="button" class="dock-toggle" id="dock-toggle" aria-expanded="false" aria-controls="dock-body">
             <span class="status-dot" id="status-dot" data-state="connecting"></span>

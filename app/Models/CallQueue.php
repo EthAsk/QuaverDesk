@@ -19,11 +19,11 @@ class CallQueue extends Model
     public const HOLD_SLICE_SECONDS = 20; // hold music between checks for a free agent
 
     protected $fillable = ['name', 'extension', 'greeting', 'ring_seconds', 'max_wait_seconds', 'announce_position',
-        'hold_sound_id', 'overflow', 'overflow_when_empty', 'strategy'];
+        'hold_sound_id', 'overflow', 'overflow_when_empty', 'strategy', 'callback_enabled', 'callback_after_seconds'];
 
     protected function casts(): array
     {
-        return ['announce_position' => 'boolean', 'overflow_when_empty' => 'boolean'];
+        return ['announce_position' => 'boolean', 'overflow_when_empty' => 'boolean', 'callback_enabled' => 'boolean'];
     }
 
     /** Its agents, logged in or not. */

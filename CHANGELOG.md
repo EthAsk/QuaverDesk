@@ -9,6 +9,32 @@ version (1.1.0) adds features, and a major version (2.0.0) may need changes on y
 
 ## Unreleased
 
+## 1.5.0 (9 December 2026)
+
+- **Address book:** a new Contacts page, on every plan. Admins keep a company list for everyone, and each person can
+  keep their own, which only they see. Company contacts are named when they call (before HubSpot is asked); contacts
+  also show in call history, and the browser phone has a Contacts tab to search and call them. Import a CSV from
+  Outlook or Google Contacts, and export as CSV.
+
+- **Microsoft Teams (Pro):** connect your Microsoft 365 under Admin → Microsoft Teams. People on a phone call show as
+  busy, in a call, in Teams; queues and ring groups can pass by anyone in a Teams call or meeting; and missed calls and
+  new voicemails can be posted to a Teams channel with a button to call back. Needs an app registration in your own
+  Microsoft 365 (the page lists the steps). People are matched by email address.
+
+- **Do not disturb for the person, and admins setting it:** anyone can switch do not disturb on from Home. It covers
+  all their phones (softphone, desk phones and mobile): callers go to their voicemail, and ring groups and queues pass
+  them by. Admins can set it for someone under Admin → Users, and on the wallboard can also log a person in to or out
+  of their call queues. The softphone's own do not disturb still only silences that browser.
+
+- **Call-back from queues (Pro):** a queue can offer waiting callers a call back. They press 1, hang up and keep their
+  place; when their turn comes one free agent's phone rings, and when the agent picks up the caller's number is dialled
+  for them under that agent's usual calling rules. Only the number they rang from is called, and only UK landlines and
+  mobiles. A caller who doesn't answer is tried once more five minutes later. The wallboard and queue reports count
+  call-backs. Switch it on for each queue under Admin → Call queues.
+
+- **Updates:** Laravel 13.46, Vite 8.4.1 and jssip 3.14. Run `sudo quaverdesk-deploy` as usual; the new database tables
+  are added automatically.
+
 ## 1.4.2 (8 December 2026)
 
 - **Security updates:** the passkey libraries updated to fix published vulnerabilities. Run `sudo quaverdesk-deploy`

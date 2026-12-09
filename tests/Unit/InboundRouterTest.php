@@ -47,6 +47,7 @@ class InboundRouterTest extends TestCase
             public function afterDial(Destination $n, RoutingContext $c): string { return "after?next={$n}&".$this->q($c); }
             public function ivrChoice(Destination $i, RoutingContext $c): string { return "choice?ivr={$i}&".$this->q($c); }
             public function queue(Destination $q, RoutingContext $c, bool $rang = false): string { return "queue?queue={$q}&".$this->q($c).($rang ? '&rang=1' : ''); }
+            public function queueCallbackChoice(Destination $q, RoutingContext $c): string { return "queue-callback-choice?queue={$q}&".$this->q($c); }
             public function voicemailSaved(Destination $m): string { return "vm-saved?box={$m}"; }
             public function recordingSaved(): string { return 'rec-saved'; }
             public function receptionist(Destination $r, RoutingContext $c): string { return "reception?to={$r}&".$this->q($c); }

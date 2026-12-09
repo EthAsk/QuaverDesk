@@ -93,6 +93,43 @@ class QueueStrategy
         return $candidates->only($chosen->all());
     }
 
+    /**
+     * One free agent to ring, for calling someone back: a call back rings a single person, whatever the
+     * strategy. Ring-all queues take whoever has been idle longest; by priority, the same among the best
+     * level. Agents already rung for this caller are skipped until everyone has been tried.
+     *
+     * @param  Collection<int, list<\App\Domain\Calls\DialTarget>>  $free
+     * @param  Collection<int, User>  $agents
+     */
+    public function pickOne(CallQueue $queue, QueueCaller $caller, Collection $free, Collection $agents): ?int
+    {
+        if ($free->isEmpty()) {
+            return null;
+        }
+
+        $rung = array_map('intval', $caller->rung_agents ?? []);
+        $ids = $free->keys()->map(fn ($id) => (int) $id)->diff($rung)->sort()->values();
+        if ($ids->isEmpty()) {
+            $ids = $free->keys()->map(fn ($id) => (int) $id)->sort()->values();
+            $rung = [];
+        }
+
+        $strategy = $this->effective($queue);
+        $chosen = match ($strategy) {
+            self::FEWEST_CALLS => $this->fewestCalls($ids),
+            self::ROUND_ROBIN => (int) ($ids->first(fn ($id) => $id > (int) $queue->last_agent_id) ?? $ids->first()),
+            self::PRIORITY => $this->longestIdle($this->bestTier($ids, $agents)),
+            default => $this->longestIdle($ids),
+        };
+
+        $caller->forceFill(['rung_agents' => [...$rung, $chosen]])->save();
+        if ($strategy === self::ROUND_ROBIN) {
+            $queue->forceFill(['last_agent_id' => $chosen])->saveQuietly();
+        }
+
+        return $chosen;
+    }
+
     /** Whoever has gone longest without finishing a call (never having had one counts as longest). */
     private function longestIdle(Collection $ids): int
     {

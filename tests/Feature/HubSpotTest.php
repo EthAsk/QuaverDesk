@@ -231,6 +231,19 @@ class HubSpotTest extends TestCase
         $this->actingAs($owner)->get('/admin/call-logs')->assertSee('Sam Taylor (Hilltop Builders)');
     }
 
+    public function test_the_address_book_names_a_caller_before_hubspot_is_asked(): void
+    {
+        $owner = $this->admin();
+        $this->connect();
+        \App\Models\PhoneNumber::create(['e164' => '+442079460000', 'destination' => "user:{$owner->id}"]);
+        \App\Models\Contact::create(['name' => 'Priya at Hilltop', 'mobile' => '+447700900123']);
+        $this->nameLookup();
+
+        $this->assertStringContainsString('effective_caller_id_name=Priya at Hilltop', $this->inbound(9));
+        $this->assertDatabaseHas('calls', ['carrier_sid' => self::callId(9), 'caller_name' => 'Priya at Hilltop']);
+        Http::assertNothingSent();
+    }
+
     public function test_names_are_remembered_so_the_same_caller_is_not_looked_up_twice(): void
     {
         $owner = $this->admin();

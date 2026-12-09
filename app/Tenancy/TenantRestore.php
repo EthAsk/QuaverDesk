@@ -43,7 +43,7 @@ class TenantRestore
 {
     /** The tables an export holds, parents first, and the model that owns each. */
     private const MODELS = [
-        'sounds' => Sound::class, 'sip_trunks' => SipTrunk::class, 'mailboxes' => Mailbox::class, 'users' => User::class,
+        'sounds' => Sound::class, 'sip_trunks' => SipTrunk::class, 'mailboxes' => Mailbox::class, 'users' => User::class, 'contacts' => \App\Models\Contact::class,
         'ring_groups' => RingGroup::class, 'ivr_menus' => IvrMenu::class, 'call_queues' => CallQueue::class, 'receptionists' => Receptionist::class, 'phone_numbers' => PhoneNumber::class,
         'desk_phones' => DeskPhone::class, 'calls' => Call::class, 'queue_callers' => QueueCaller::class, 'recordings' => Recording::class,
         'acknowledgements' => Acknowledgement::class, 'settings' => Setting::class,
@@ -52,6 +52,7 @@ class TenantRestore
     /** Columns that point at another record: column => table. */
     private const REFERENCES = [
         'users' => ['mailbox_id' => 'mailboxes'],
+        'contacts' => ['user_id' => 'users'],
         'ivr_menus' => ['greeting_sound_id' => 'sounds'],
         'receptionists' => ['mailbox_id' => 'mailboxes'],
         'mailboxes' => ['greeting_sound_id' => 'sounds'],
@@ -70,7 +71,7 @@ class TenantRestore
         Destination::RECEPTIONIST => 'receptionists'];
 
     /** Added after the first exports: an export without them restores without them. */
-    private const OPTIONAL = ['call_queues', 'queue_callers', 'call_queue_user', 'receptionists'];
+    private const OPTIONAL = ['call_queues', 'queue_callers', 'call_queue_user', 'receptionists', 'contacts'];
 
     /** Never restored: whatever the file says, these are recreated or left empty. */
     private const NEVER = ['id', 'tenant_id', 'password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes',
@@ -189,6 +190,11 @@ class TenantRestore
             return;
         }
         if ($table === 'queue_callers' && ! $record->call_queue_id) {
+            return;
+        }
+
+        // Someone's private contact must never come back as the company's.
+        if ($table === 'contacts' && isset($row['user_id']) && ! $record->user_id) {
             return;
         }
 

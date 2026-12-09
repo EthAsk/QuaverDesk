@@ -3,7 +3,6 @@
 namespace App\Voice;
 
 use App\Domain\Calls\CallScript;
-use App\Domain\Calls\DialTarget;
 use App\Domain\Licensing\Feature;
 use App\Domain\Routing\CallbackUrls;
 use App\Domain\Routing\Destination;
@@ -11,12 +10,7 @@ use App\Domain\Routing\InboundRouter;
 use App\Domain\Routing\RoutingContext;
 use App\Models\CallQueue;
 use App\Models\QueueCaller;
-use App\Models\User;
-use App\Support\DatabaseRoutingDirectory;
 use App\Support\LicenceManager;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Log;
-use RuntimeException;
 
 /**
  * Runs a call queue, one round per request. Each round the caller is either
@@ -40,9 +34,9 @@ class CallQueueRunner
     public function __construct(
         private readonly InboundRouter $router,
         private readonly CallbackUrls $urls,
-        private readonly DatabaseRoutingDirectory $directory,
         private readonly LicenceManager $licences,
-        private readonly VoiceServer $voice,
+        private readonly QueueAgents $queueAgents,
+        private readonly QueueCallbacks $callbacks,
     ) {
     }
 
@@ -65,6 +59,7 @@ class CallQueueRunner
 
         if ($afterRing && in_array($call->dialStatus(), ['completed', 'answered'], true)) {
             $caller->close(QueueCaller::ANSWERED);
+            QueueCallbacks::reached($queue->id, $caller->from);
 
             return (new CallScript())->hangup();
         }
@@ -86,8 +81,10 @@ class CallQueueRunner
         }
 
         $caller->forceFill(['seen_at' => now(), 'ringing_until' => null])->save();
-        $position = $this->position($caller);
-        $free = $this->freeAgents($agents);
+        // Anyone ahead who is waiting to be called back gets their agent first.
+        $this->callbacks->run($queue);
+        $position = $caller->position();
+        $free = $this->queueAgents->free($agents);
         $next = $this->urls->queue($to->withStep(min(999, $to->step + 1)), $ctx);
 
         if ($queue->announce_position && $this->shouldAnnounce($caller, $position)) {
@@ -96,6 +93,12 @@ class CallQueueRunner
         }
 
         if ($position > $free->count()) {
+            if ($this->callbacks->shouldOffer($queue, $caller)) {
+                $caller->forceFill(['callback_offered_at' => now()])->save();
+
+                return $script->gather(QueueCallbacks::MSG_OFFER, ['numDigits' => 1, 'timeout' => 4, 'action' => $this->urls->queueCallbackChoice($to->withStep(min(999, $to->step + 1)), $ctx)]);
+            }
+
             return $script->hold($queue->holdMusicUrl(), min(CallQueue::HOLD_SLICE_SECONDS, $remaining))->redirect($next);
         }
 
@@ -112,24 +115,36 @@ class CallQueueRunner
     }
 
     /**
+     * The caller's answer to the offer of a call back (see QueueCallbacks):
+     * 1 keeps their place and ends the call; anything else, or nothing,
+     * carries on holding.
+     */
+    public function callbackChoice(Destination $to, RoutingContext $ctx, CallRequest $call): CallScript
+    {
+        $queue = $this->licences->allows(Feature::CallQueues) ? CallQueue::query()->find($to->id) : null;
+        $caller = $queue && $call->callId() ? QueueCaller::query()->where('call_queue_id', $queue->id)->where('carrier_sid', $call->callId())->first() : null;
+
+        if ($caller !== null && $call->digits() === '1' && ($number = $this->callbacks->request($queue, $caller)) !== null) {
+            return (new CallScript())->say(sprintf(QueueCallbacks::MSG_CONFIRMED, QueueCallbacks::spoken($number)))->hangup();
+        }
+
+        return $this->round($to, $ctx, $call, false);
+    }
+
+    /**
      * The call ended while in a queue (the caller hung up, or a call an agent
      * took finished). It was answered if it outlasted the agents' ringing.
      */
     public static function callEnded(string $callId): void
     {
-        foreach (QueueCaller::query()->where('carrier_sid', $callId)->whereNull('ended_at')->get() as $caller) {
+        // Someone who asked to be called back has hung up on purpose: they keep their place.
+        foreach (QueueCaller::query()->where('carrier_sid', $callId)->whereNull('ended_at')->whereNull('callback_requested_at')->get() as $caller) {
             $answered = $caller->ringing_until !== null && now()->gt($caller->ringing_until->copy()->addSeconds(3));
             $caller->close($answered ? QueueCaller::ANSWERED : QueueCaller::ABANDONED);
+            if ($answered) {
+                QueueCallbacks::reached($caller->call_queue_id, $caller->from);
+            }
         }
-    }
-
-    /** Callers still waiting ahead of this one, plus one. */
-    private function position(QueueCaller $caller): int
-    {
-        return QueueCaller::query()->where('call_queue_id', $caller->call_queue_id)->whereKeyNot($caller->id)->waiting()
-            ->where(fn ($q) => $q->where('joined_at', '<', $caller->joined_at)
-                ->orWhere(fn ($q) => $q->where('joined_at', $caller->joined_at)->where('id', '<', $caller->id)))
-            ->count() + 1;
     }
 
     private function shouldAnnounce(QueueCaller $caller, int $position): bool
@@ -137,32 +152,6 @@ class CallQueueRunner
         return $caller->announced_at === null
             || $caller->announced_position !== $position
             || $caller->announced_at->lt(now()->subSeconds(self::ANNOUNCE_EVERY_SECONDS));
-    }
-
-    /**
-     * Each free agent's phones. An agent with a phone on a call (or ringing)
-     * is busy; if the voice server can't say, everyone counts as free.
-     *
-     * @param  Collection<int, User>  $agents
-     * @return Collection<int, list<DialTarget>> keyed by user id
-     */
-    private function freeAgents(Collection $agents): Collection
-    {
-        try {
-            $busy = array_flip($this->voice->busyPhones());
-        } catch (RuntimeException $e) {
-            Log::warning('Could not tell which phones are busy; ringing every agent in the queue.', ['error' => $e->getMessage()]);
-            $busy = [];
-        }
-
-        return $agents->mapWithKeys(fn (User $u) => [$u->id => $this->directory->targetsFor($u)])
-            ->filter(fn (array $targets) => $targets !== [] && ! array_filter($targets, fn (DialTarget $t) => isset($busy[self::phoneOf($t)])));
-    }
-
-    /** The SIP username a dial target rings: user-12, or a desk phone's u12-ab12cd. */
-    private static function phoneOf(DialTarget $t): string
-    {
-        return $t->kind === 'sip' && preg_match('/^sips?:([^@]+)@/', $t->value, $m) ? $m[1] : $t->value;
     }
 
     private function overflow(CallQueue $queue, RoutingContext $ctx): CallScript

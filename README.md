@@ -78,6 +78,14 @@ Click-to-call: **Call** buttons on the Phone page and in Call history dial
 through the phone, and the installed app can handle `tel:` links from other
 sites and apps (they fill in the number; you press Call).
 
+### Contacts
+
+**Contacts** in the sidebar is the address book. Admins keep the company's list,
+which everyone sees and which names callers on their phones and in call history
+(before HubSpot is asked). Each person can also keep their own contacts, which
+only they see. The browser phone has a **Contacts** tab to search and call them.
+Import a CSV exported from Outlook or Google Contacts, or export yours.
+
 ### Greetings, hold music and voice
 
 **Admin → Sounds** holds your own recordings: upload a file or record one in

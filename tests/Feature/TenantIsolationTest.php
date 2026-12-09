@@ -96,6 +96,7 @@ class TenantIsolationTest extends TestCase
             'passkey' => DB::table('passkeys')->insertGetId(['user_id' => $user->id, 'name' => 'Bolt key', 'credential_id' => 'bolt-credential',
                 'credential' => '{}', 'created_at' => now(), 'updated_at' => now()]),
             'call' => $call->id,
+            'contact' => \App\Models\Contact::create(['name' => 'Bolt customer', 'phone' => '+441144960009'])->id,
             'apiToken' => ApiToken::make('Bolt key')[0]->id,
             'webhook' => tap(new \App\Models\WebhookEndpoint(['name' => 'Bolt hook', 'url' => 'https://93.184.216.34/bolt']), fn ($w) => $w->forceFill(['secret' => 'whsec_bolt'])->save())->id,
             'recording' => Recording::create(['kind' => 'call', 'carrier_sid' => self::callId(1).'-call', 'call_id' => $call->id,
@@ -126,7 +127,7 @@ class TenantIsolationTest extends TestCase
     private function boltSnapshot(): array
     {
         return $this->in($this->bolt, fn () => collect([User::class, SipTrunk::class, PhoneNumber::class, RingGroup::class, IvrMenu::class, CallQueue::class, Receptionist::class,
-            Mailbox::class, DeskPhone::class, Sound::class, Recording::class, Call::class, Setting::class, \App\Models\WebhookEndpoint::class,
+            Mailbox::class, DeskPhone::class, Sound::class, Recording::class, Call::class, Setting::class, \App\Models\WebhookEndpoint::class, \App\Models\Contact::class,
             ...collect(ModuleFixtures::all())->flatMap(fn ($f) => $f::models())->all()])
             ->mapWithKeys(fn ($m) => [$m => $m::query()->orderBy('id')->get()->map->getAttributes()->all()])
             ->put('passkeys', DB::table('passkeys')->orderBy('id')->get()->all())->all());
@@ -228,7 +229,7 @@ class TenantIsolationTest extends TestCase
             ->expectsQuestion('Type the slug (bolt) to confirm', 'bolt')->assertSuccessful();
 
         $this->assertNull(Tenant::query()->find($this->bolt->id));
-        foreach (['users', 'calls', 'recordings', 'sip_trunks', 'phone_numbers', 'ring_groups', 'ivr_menus', 'call_queues', 'queue_callers', 'mailboxes', 'desk_phones', 'sounds', 'settings', 'acknowledgements'] as $table) {
+        foreach (['users', 'calls', 'recordings', 'sip_trunks', 'phone_numbers', 'ring_groups', 'ivr_menus', 'call_queues', 'queue_callers', 'mailboxes', 'desk_phones', 'sounds', 'settings', 'acknowledgements', 'contacts'] as $table) {
             $this->assertSame(0, DB::table($table)->where('tenant_id', $this->bolt->id)->count(), "{$table} still has Bolt's rows");
         }
         $this->assertFileDoesNotExist($recordingFile);
@@ -249,6 +250,8 @@ class TenantIsolationTest extends TestCase
             IvrMenu::query()->first()->update(['options' => ['1' => "user:{$b['user']}", '2' => "ring_group:{$b['group']}", '3' => 'ivr:999999']]);
             PhoneNumber::query()->first()->update(['destination' => "ivr:{$b['menu']}", 'closed_destination' => "voicemail:{$b['mailbox']}"]);
             Setting::put('sounds.hold_music', $b['sound']);
+            \App\Models\Contact::create(['name' => 'Bolt supplier', 'phone' => '+441144960000']);
+            (new \App\Models\Contact(['name' => 'Bolt private', 'phone' => '+441144960001']))->forceFill(['user_id' => $b['user']])->save();
         });
         $this->artisan('tenant:export', ['slug' => 'bolt'])->assertSuccessful();
         $export = collect(File::files(storage_path('app/exports')))->last()->getPathname();
@@ -282,6 +285,7 @@ class TenantIsolationTest extends TestCase
             $number = PhoneNumber::query()->first();
             $this->assertSame(["ivr:{$menu->id}", "voicemail:{$mailbox->id}", SipTrunk::query()->value('id')], [$number->destination, $number->closed_destination, $number->sip_trunk_id]);
             $this->assertSame($sound->id, Setting::get('sounds.hold_music'));
+            $this->assertSame(['Bolt customer' => null, 'Bolt private' => $user->id, 'Bolt supplier' => null], \App\Models\Contact::query()->orderBy('name')->pluck('user_id', 'name')->all());
             $this->assertSame($audio, file_get_contents($sound->path()));
             $this->assertSame($audio, app(RecordingStore::class)->get(Recording::query()->first()));
             $this->assertSame('Bolt secret plans', Recording::query()->first()->transcript);

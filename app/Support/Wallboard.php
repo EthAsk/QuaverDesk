@@ -52,7 +52,7 @@ class Wallboard
         ];
 
         $queues = CallQueue::query()->with(['agents:id,name'])->orderBy('name')->get()->map(function (CallQueue $q) use ($today, $busy) {
-            $waiting = $q->callers()->waiting()->orderBy('joined_at')->get();
+            $waiting = $q->callers()->waiting()->whereNull('callback_requested_at')->orderBy('joined_at')->get(); // on the line
             $outcomes = $q->callers()->where('joined_at', '>=', $today)->whereNotNull('outcome')
                 ->selectRaw('outcome, count(*) as n')->groupBy('outcome')->pluck('n', 'outcome');
             $agents = $q->agents;
@@ -61,6 +61,7 @@ class Wallboard
                 'id' => $q->id,
                 'name' => $q->name,
                 'waiting' => $waiting->count(),
+                'callbacks' => $q->callers()->callbacks()->count(), // hung up, keeping their place
                 'longest_wait' => $waiting->isEmpty() ? 0 : $waiting->first()->waitedSeconds(),
                 'agents' => $agents->count(),
                 'agents_busy' => $busy === null ? null : $agents->filter(fn (User $u) => isset($busy[$u->id]))->count(),
@@ -77,7 +78,14 @@ class Wallboard
                 'id' => $u->id,
                 'name' => $u->name,
                 'extension' => $u->dialable(),
-                'status' => $busy === null ? 'unknown' : (isset($busy[$u->id]) ? 'busy' : 'free'),
+                'status' => match (true) {
+                    $busy !== null && isset($busy[$u->id]) => 'busy',
+                    $u->isDnd() => 'dnd',
+                    $busy === null => 'unknown',
+                    default => 'free',
+                },
+                'dnd' => $u->isDnd(),
+                'agent' => $u->queues->isNotEmpty(), // in at least one queue, logged in or not
                 'queues' => $u->queues->filter(fn ($q) => (bool) $q->pivot->logged_in)->pluck('name')->values(),
                 'calls_today' => (int) ($callsToday[$u->id] ?? 0),
             ])->values();

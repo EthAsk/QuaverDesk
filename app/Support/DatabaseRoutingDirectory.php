@@ -45,6 +45,10 @@ class DatabaseRoutingDirectory implements RoutingDirectory
             return [];
         }
 
+        if ($user->isDnd()) {
+            return []; // nothing rings, their mobile included
+        }
+
         $targets = $this->targetsFor($user);
         if ($mobile = $this->followMe($user)) {
             $targets[] = $mobile;
@@ -87,7 +91,7 @@ class DatabaseRoutingDirectory implements RoutingDirectory
      */
     public function targetsFor(User $user): array
     {
-        if ($user->isForwardOnly()) {
+        if ($user->isForwardOnly() || $user->isDnd()) {
             return [];
         }
 
@@ -160,7 +164,8 @@ class DatabaseRoutingDirectory implements RoutingDirectory
         return new RingGroupConfig(
             $group->strategy,
             max(5, min(120, (int) $group->ring_seconds)),
-            $group->members->map(fn (User $u) => $this->targetsFor($u))->values()->all(),
+            // Someone in a Teams meeting is passed by, where the company connected Teams and asked for that.
+            $group->members->reject(fn (User $u) => app(\App\Teams\TeamsPresence::class)->inMeeting($u))->map(fn (User $u) => $this->targetsFor($u))->values()->all(),
             Destination::parse($group->fallback),
         );
     }

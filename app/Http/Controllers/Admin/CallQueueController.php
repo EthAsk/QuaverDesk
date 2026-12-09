@@ -29,7 +29,7 @@ class CallQueueController extends Controller
 
     public function create(DestinationCatalog $catalog): View
     {
-        return $this->form(new CallQueue(['ring_seconds' => 20, 'max_wait_seconds' => 300, 'announce_position' => true, 'overflow_when_empty' => true]), $catalog);
+        return $this->form(new CallQueue(['ring_seconds' => 20, 'max_wait_seconds' => 300, 'announce_position' => true, 'overflow_when_empty' => true, 'callback_after_seconds' => 60]), $catalog);
     }
 
     public function edit(CallQueue $queue, DestinationCatalog $catalog): View
@@ -90,6 +90,7 @@ class CallQueueController extends Controller
             'max_wait_minutes' => ['required', 'integer', 'min:1', 'max:60'],
             'hold_sound_id' => ['nullable', 'integer', TenantRule::exists('sounds')],
             'overflow' => ['nullable', new ValidDestination()],
+            'callback_after_seconds' => ['nullable', 'integer', 'min:20', 'max:1800'],
             'strategy' => ['nullable', Rule::in(array_keys(\App\Voice\QueueStrategy::LABELS))],
             'priority' => ['nullable', 'array'],
             'priority.*' => ['integer', 'min:1', 'max:9'],
@@ -116,7 +117,12 @@ class CallQueueController extends Controller
             'overflow' => $data['overflow'] ?? null,
             'overflow_when_empty' => $request->boolean('overflow_when_empty'),
             'strategy' => $data['strategy'] ?? \App\Voice\QueueStrategy::RING_ALL,
-        ])->save();
+        ]);
+        // Call-back is only changed on the plan that has it; otherwise it stays as it was.
+        if (app(\App\Support\LicenceManager::class)->allows(\App\Domain\Licensing\Feature::QueueCallback)) {
+            $queue->fill(['callback_enabled' => $request->boolean('callback_enabled'), 'callback_after_seconds' => $data['callback_after_seconds'] ?? 60]);
+        }
+        $queue->save();
 
         // New agents start logged in; agents already here keep whether they're in or out.
         $current = $queue->members()->get()->mapWithKeys(fn (User $u) => [$u->id => ['in' => (bool) $u->pivot->logged_in, 'priority' => (int) $u->pivot->priority]]);

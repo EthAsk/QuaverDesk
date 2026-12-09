@@ -17,6 +17,9 @@ interface CallbackUrls
      */
     public function queue(Destination $queue, RoutingContext $ctx, bool $afterRing = false): string;
 
+    /** Where a waiting caller's answer to the offer of a call back goes; step is the queue's next round. */
+    public function queueCallbackChoice(Destination $queue, RoutingContext $ctx): string;
+
     /** Where an IVR sends the caller's key press. */
     public function ivrChoice(Destination $ivr, RoutingContext $ctx): string;
 

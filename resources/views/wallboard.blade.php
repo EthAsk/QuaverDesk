@@ -4,7 +4,7 @@
     @vite(['resources/js/wallboard.js'])
 @endpush
 @section('content')
-    <div class="wallboard" data-wallboard data-url="{{ route('wallboard.data') }}" data-refresh="{{ $refresh }}" @if ($canMonitor) data-monitor="{{ url('/admin/wallboard/monitor') }}" data-csrf="{{ csrf_token() }}" @endif>
+    <div class="wallboard" data-wallboard data-url="{{ route('wallboard.data') }}" data-refresh="{{ $refresh }}" @if ($canMonitor) data-monitor="{{ url('/admin/wallboard/monitor') }}" @endif @if (auth()->user()->isAdmin()) data-status="{{ url('/admin/users') }}" @endif data-csrf="{{ csrf_token() }}">
         <script type="application/json">@json($initial)</script>
         <div class="page-head row" style="justify-content:space-between">
             <div>

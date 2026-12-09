@@ -99,6 +99,16 @@ class User extends Authenticatable implements PasskeyUser
         return $this->suspended_at !== null;
     }
 
+    /**
+     * Do not disturb: none of their phones ring (softphone, desk phones or mobile). Calls for them go to
+     * their voicemail, ring groups ring everyone else, and queues skip them. They can still make calls.
+     * Set by them on Home, or by an admin.
+     */
+    public function isDnd(): bool
+    {
+        return (bool) $this->do_not_disturb;
+    }
+
     /** Their phones may call colleagues (and 999/112) but no outside numbers. */
     public function isInternalOnly(): bool
     {
@@ -228,6 +238,13 @@ class User extends Authenticatable implements PasskeyUser
         DB::table('call_queue_user')->where('user_id', $this->id)->update(['logged_in' => $in]);
 
         return $in;
+    }
+
+    /** Logs them in to every queue they're an agent in, or out of them all. False if they aren't in any. */
+    public function setQueues(bool $in): bool
+    {
+        return DB::table('call_queue_user')->where('user_id', $this->id)->update(['logged_in' => $in]) > 0
+            || $this->queues()->exists();
     }
 
     public function deskPhones(): HasMany

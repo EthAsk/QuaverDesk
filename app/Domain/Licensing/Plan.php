@@ -45,7 +45,7 @@ enum Plan: string
         return match ($this) {
             self::Free => $free,
             self::Plus => $plus,
-            self::Pro => [...$plus, Feature::AiActionItems, Feature::AiSentiment, Feature::LiveWallboard, Feature::AiSearch, Feature::AiReceptionist, Feature::HubSpot, Feature::Sso, Feature::QueueReports, Feature::QueueSkills, Feature::ApiCalls, Feature::Monitoring],
+            self::Pro => [...$plus, Feature::AiActionItems, Feature::AiSentiment, Feature::LiveWallboard, Feature::AiSearch, Feature::AiReceptionist, Feature::HubSpot, Feature::Teams, Feature::Sso, Feature::QueueReports, Feature::QueueSkills, Feature::QueueCallback, Feature::ApiCalls, Feature::Monitoring],
         };
     }
 

@@ -61,9 +61,9 @@
             <h2>Queues</h2>
             <p class="small muted">Waiting is from joining to being answered or giving up, so it includes the time phones rang. Service level is the share of callers answered within {{ $serviceLevel }} seconds.</p>
             <table class="small">
-                <tr><th>Queue</th><th>Offered</th><th>Answered</th><th>Abandoned</th><th>Overflowed</th><th>Average wait</th><th>Longest wait</th><th>Service level</th></tr>
+                <tr><th>Queue</th><th>Offered</th><th>Answered</th><th>Abandoned</th><th>Overflowed</th><th>Call-backs (not reached)</th><th>Average wait</th><th>Longest wait</th><th>Service level</th></tr>
                 @forelse ($queues as $q)
-                    <tr><td>{{ $q['name'] }}</td><td>{{ $q['offered'] }}</td><td>{{ $q['answered'] }}</td><td>{{ $q['abandoned'] }}</td><td>{{ $q['overflowed'] }}</td><td>{{ $fmt($q['avg_wait']) }}</td><td>{{ $fmt($q['longest_wait']) }}</td><td>{{ $q['service_level'] === null ? '—' : $q['service_level'].'%' }}</td></tr>
+                    <tr><td>{{ $q['name'] }}</td><td>{{ $q['offered'] }}</td><td>{{ $q['answered'] }}</td><td>{{ $q['abandoned'] }}</td><td>{{ $q['overflowed'] }}</td><td>{{ $q['callbacks'] }}@if ($q['callbacks_failed']) ({{ $q['callbacks_failed'] }})@endif</td><td>{{ $fmt($q['avg_wait']) }}</td><td>{{ $fmt($q['longest_wait']) }}</td><td>{{ $q['service_level'] === null ? '—' : $q['service_level'].'%' }}</td></tr>
                 @empty
                     <tr><td colspan="8" class="muted">No queues.</td></tr>
                 @endforelse

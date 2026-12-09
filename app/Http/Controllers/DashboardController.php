@@ -20,6 +20,16 @@ class DashboardController extends Controller
         ]);
     }
 
+    /** Do not disturb for all of their phones, on or off. */
+    public function status(Request $request): RedirectResponse
+    {
+        $request->user()->forceFill(['do_not_disturb' => $request->boolean('dnd')])->save();
+
+        return back()->with('status', $request->user()->isDnd()
+            ? 'Do not disturb is on: none of your phones will ring, and callers go to your voicemail.'
+            : "You're available: your phones ring again.");
+    }
+
     /** An agent logs in to one of their call queues, or out of it. */
     public function queue(Request $request, CallQueue $queue): RedirectResponse
     {

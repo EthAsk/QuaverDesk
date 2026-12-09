@@ -23,6 +23,12 @@ Schedule::command('webhooks:prune')->dailyAt('03:30')->withoutOverlapping();
 // Calls whose hang-up never arrived stop showing as ringing.
 Schedule::command('calls:close-stale')->hourly()->withoutOverlapping();
 
+// Queue callers who asked to be called back (Pro): their turn is checked every half minute.
+Schedule::command('queues:callbacks')->everyThirtySeconds()->withoutOverlapping();
+
+// Microsoft Teams presence (Pro), for companies that connected it: nothing to do otherwise.
+Schedule::command('teams:presence')->everyFifteenSeconds()->withoutOverlapping();
+
 // Daily check for a renewed licence key (only if LICENCE_SERVER_URL is set).
 Schedule::command('licence:refresh')->dailyAt('04:20')->when(fn () => (bool) config('licensing.server_url'));
 

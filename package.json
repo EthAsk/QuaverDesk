@@ -9,11 +9,11 @@
     },
     "devDependencies": {
         "laravel-vite-plugin": "^3.2.1",
-        "vite": "^8.3.8"
+        "vite": "^8.4.1"
     },
     "dependencies": {
         "@hotwired/turbo": "^8.0.23",
         "@laravel/passkeys": "^0.4.0",
-        "jssip": "^3.10.1"
+        "jssip": "^3.14.0"
     }
 }

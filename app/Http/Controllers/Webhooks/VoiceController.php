@@ -34,6 +34,7 @@ use App\Support\RouteCallbackUrls;
 use App\Tenancy\CallTenant;
 use App\Tenancy\Tenancy;
 use App\Voice\CallQueueRunner;
+use App\Voice\QueueCallbacks;
 use App\Support\Modules;
 use App\Voice\CallRequest;
 use App\Voice\ParkingLot;
@@ -127,6 +128,11 @@ class VoiceController extends Controller
             'status' => $decision->type === DialDecision::REJECT ? 'rejected' : 'initiated',
             'reason' => $decision->type === DialDecision::REJECT ? $decision->message : null,
         ]);
+
+        // A colleague on do not disturb: their phones don't ring, so the call goes where an unanswered one would.
+        if ($decision->type === DialDecision::CLIENT && ($colleague = User::query()->find((int) substr((string) $decision->target, 5)))?->isDnd()) {
+            return $this->reply($this->router->route(new Destination(Destination::USER, $colleague->id), new RoutingContext()));
+        }
 
         return $this->reply(match ($decision->type) {
             DialDecision::RING_GROUP => $this->router->route(new Destination(Destination::RING_GROUP, (int) $decision->target), new RoutingContext()),
@@ -279,7 +285,10 @@ class VoiceController extends Controller
             default => null,
         };
 
-        $callerName = $refused === null && ! $onNet ? app(\App\HubSpot\CallerNames::class)->lookup($from) : null;
+        // The company's own address book first, then HubSpot (not asked about calls from another company here).
+        $callerName = $refused === null
+            ? \App\Models\Contact::companyNameFor($from) ?? ($onNet ? null : app(\App\HubSpot\CallerNames::class)->lookup($from))
+            : null;
 
         $this->log($call, [
             'caller_name' => $callerName,
@@ -404,6 +413,57 @@ class VoiceController extends Controller
         return $this->reply($queues->round($to, $this->context($request), $call, $request->query('rang') === '1'));
     }
 
+    /** A waiting caller's answer to the offer of a call back. */
+    public function queueCallbackChoice(Request $request, CallQueueRunner $queues): Response
+    {
+        $call = new CallRequest($request);
+        if ($call->exiting()) {
+            return $this->ended($call);
+        }
+
+        $to = Destination::parse($request->query('queue'));
+        if ($to === null || $to->type !== Destination::QUEUE) {
+            return $this->reply($this->router->unavailable());
+        }
+
+        return $this->reply($queues->callbackChoice($to, $this->context($request), $call));
+    }
+
+    /**
+     * The agent rung to call someone back from a queue has answered. Now the caller's number is dialled as if
+     * the agent had dialled it: the same calling rules, limits and trunk as any call of theirs.
+     */
+    public function queueCallback(Request $request, QueueCallbacks $callbacks): Response
+    {
+        $call = new CallRequest($request);
+        if ($call->exiting()) {
+            return $this->ended($call);
+        }
+
+        $caller = $callbacks->forCall($call->callId(), (int) $request->query('caller'));
+        $log = $caller ? Call::query()->where('carrier_sid', $caller->callback_call_id)->where('decision', 'callback')->first() : null;
+        $user = $log?->user;
+        if ($caller === null || $user === null || $user->id !== (int) $caller->callback_agent_id || ! Acknowledgement::currentAccepted()) {
+            return $this->reply((new CallScript())->hangup());
+        }
+
+        $decision = $this->decide($user, (string) $caller->callback_number);
+        if ($decision->type !== DialDecision::NUMBER) {
+            $log->forceFill(['status' => 'rejected', 'reason' => $decision->message ?? 'That call is not allowed.'])->save();
+            $callbacks->agentCouldNot($caller);
+
+            return $this->reply((new CallScript())->say($decision->message ?? 'That call is not allowed.')->hangup());
+        }
+
+        $callbacks->dialling($caller);
+        $trunk = $this->trunkFor($decision);
+        $log->forceFill(['sip_trunk_id' => $trunk?->id, 'to' => $decision->target, 'decision' => $decision->type, 'status' => 'initiated'])->save();
+
+        return $this->reply((new CallScript())
+            ->say(sprintf(QueueCallbacks::MSG_AGENT, $caller->queue?->name ?? 'the queue', QueueCallbacks::spoken((string) $caller->callback_number)))
+            ->append($this->dialOut($decision, $trunk, $user)));
+    }
+
     public function afterDial(Request $request): Response
     {
         $call = new CallRequest($request);
@@ -419,6 +479,7 @@ class VoiceController extends Controller
                 Call::query()->where('carrier_sid', $id)->where('status', '!=', 'rejected')->update(['status' => $status]);
             }
             $this->settleMobileLegs($id, $call->answeredLeg());
+            app(QueueCallbacks::class)->dialled($id, $status);
         }
 
         $next = Destination::parse($request->query('next')) ?? Destination::hangup();
@@ -557,6 +618,9 @@ class VoiceController extends Controller
         if ($id = $call->callId()) {
             $this->settleMobileLegs($id, $call->answeredLeg());
             CallQueueRunner::callEnded($id);
+            $callbacks = app(QueueCallbacks::class);
+            $callbacks->callEnded($id, $call->dialStatus());
+            $callbacks->run(); // an agent may just have become free
             $logs = Call::query()->whereNull('duration_seconds')
                 ->where(fn ($q) => $q->where('carrier_sid', $id)->orWhere(fn ($q) => $q->where('parent_sid', $id)->where('leg', Call::LEG_TRANSFER)))
                 ->get();

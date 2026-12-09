@@ -29,6 +29,11 @@ class RouteCallbackUrls implements CallbackUrls
         return VoiceUrl::to('webhooks.voice.queue', ['queue' => (string) $queue] + $this->ctx($ctx) + ($afterRing ? ['rang' => 1] : []));
     }
 
+    public function queueCallbackChoice(Destination $queue, RoutingContext $ctx): string
+    {
+        return VoiceUrl::to('webhooks.voice.queue-callback-choice', ['queue' => (string) $queue] + $this->ctx($ctx));
+    }
+
     public function ivrChoice(Destination $ivr, RoutingContext $ctx): string
     {
         return VoiceUrl::to('webhooks.voice.ivr-choice', ['ivr' => (string) $ivr] + $this->ctx($ctx));

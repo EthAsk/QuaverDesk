@@ -33,6 +33,8 @@ enum Feature: string
     case Monitoring = 'monitoring';
     case Reports = 'reports';
     case QueueReports = 'queue_reports';
+    case QueueCallback = 'queue_callback';
+    case Teams = 'teams';
 
     public function label(): string
     {
@@ -61,6 +63,8 @@ enum Feature: string
             self::Monitoring => 'Supervisor listen, whisper and barge',
             self::Reports => 'Reports and export',
             self::QueueReports => 'Queue and agent reports',
+            self::QueueCallback => 'Call-back from queues',
+            self::Teams => 'Microsoft Teams presence and alerts',
         };
     }
 }

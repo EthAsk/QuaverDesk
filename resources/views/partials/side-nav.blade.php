@@ -35,6 +35,7 @@
         'Integrations' => [
             ['Single sign-on', 'admin.sso', 'admin.sso*', 'sso', 'Pro'],
             ['HubSpot', 'admin.hubspot', 'admin.hubspot*', 'hubspot', 'Pro'],
+            ['Microsoft Teams', 'admin.teams', 'admin.teams*', 'teams', 'Pro'],
             ['API', 'admin.api', 'admin.api*', 'api', 'Plus'],
             ['Webhooks', 'admin.webhooks', 'admin.webhooks*', 'webhooks', 'Plus'],
         ],
@@ -55,6 +56,7 @@
 
 <a href="{{ route('dashboard') }}" @class(['on' => request()->routeIs('dashboard')])>Home</a>
 <a href="{{ route('softphone') }}" @class(['on' => request()->routeIs('softphone')])>Phone</a>
+<a href="{{ route('contacts') }}" @class(['on' => request()->routeIs('contacts*')])>Contacts</a>
 @feature('live_wallboard')
     <a href="{{ route('wallboard') }}" @class(['on' => request()->routeIs('wallboard')])>Wallboard</a>
 @endfeature

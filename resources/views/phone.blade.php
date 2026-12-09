@@ -9,7 +9,7 @@
     @vite(['resources/css/app.css', 'resources/js/phone.js'])
 </head>
 <body class="phone-app">
-<div id="phone" class="phone-window" data-token-url="{{ route('softphone.token') }}" data-park-url="{{ route('softphone.park') }}">
+<div id="phone" class="phone-window" data-token-url="{{ route('softphone.token') }}" data-park-url="{{ route('softphone.park') }}" data-contacts-url="{{ route('contacts.search') }}">
     <header class="phone-top">
         <div class="phone-status"><span class="status-dot" id="status-dot" data-state="connecting"></span><span id="state" aria-live="polite">Connecting…</span></div>
         @if (request()->has('popout'))

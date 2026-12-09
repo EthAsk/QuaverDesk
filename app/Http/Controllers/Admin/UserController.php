@@ -252,6 +252,31 @@ class UserController extends Controller
             : "{$user->name} can call outside numbers again, within your calling rules.");
     }
 
+    /**
+     * An admin sets someone's status for them: do not disturb on or off, or logged in to or out of all
+     * their call queues (someone who went home without changing it, say).
+     */
+    public function status(Request $request, User $user): RedirectResponse|\Illuminate\Http\JsonResponse
+    {
+        abort_if($user->isForwardOnly(), 404);
+        $data = $request->validate(['dnd' => ['nullable', 'boolean'], 'queues' => ['nullable', 'in:in,out']]);
+        $said = [];
+
+        if (isset($data['dnd'])) {
+            $user->forceFill(['do_not_disturb' => (bool) $data['dnd']])->save();
+            $said[] = $user->isDnd() ? "{$user->name} is on do not disturb: none of their phones will ring." : "{$user->name} is available again.";
+        }
+        if (isset($data['queues'])) {
+            $in = $data['queues'] === 'in';
+            $said[] = $user->setQueues($in)
+                ? "{$user->name} is logged ".($in ? 'in to' : 'out of').' their call queues.'
+                : "{$user->name} isn't an agent in any call queue.";
+        }
+        $message = implode(' ', $said) ?: 'Nothing changed.';
+
+        return $request->expectsJson() ? response()->json(['message' => $message]) : back()->with('status', $message);
+    }
+
     /** Voicemail on or off. Off: unanswered calls end. Their box and its messages stay, ready for when it's back on. */
     public function voicemail(Request $request, User $user): RedirectResponse
     {

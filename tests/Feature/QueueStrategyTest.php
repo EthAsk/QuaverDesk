@@ -14,7 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** Queue strategies: who gets the call (#114). */
+/** Queue strategies: who gets the call. */
 class QueueStrategyTest extends TestCase
 {
     use RefreshDatabase;

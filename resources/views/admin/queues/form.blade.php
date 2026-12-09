@@ -59,6 +59,28 @@
         </div>
 
         <div class="card">
+            <h2>Call-back @unlessfeature('queue_callback')<span class="lock">Pro</span>@endfeature</h2>
+            @feature('queue_callback')
+                <label style="font-weight:normal">
+                    <input type="hidden" name="callback_enabled" value="0">
+                    <input type="checkbox" name="callback_enabled" value="1" @checked(old('callback_enabled', $queue->callback_enabled))>
+                    Offer callers a call back, so they can hang up and keep their place
+                </label>
+                <div class="field" style="margin-top:12px">
+                    <label for="callback_after_seconds">Offer it after they have waited (seconds)</label>
+                    <input id="callback_after_seconds" type="text" inputmode="numeric" name="callback_after_seconds" value="{{ old('callback_after_seconds', $queue->callback_after_seconds ?? 60) }}">
+                    @error('callback_after_seconds')<div class="error">{{ $message }}</div>@enderror
+                </div>
+                <p class="small muted">The caller presses 1 and hangs up. When their turn comes, one free agent's phone rings; when the agent picks up,
+                    the caller's number is dialled for them, under that agent's usual calling rules. Only the number they rang from is called, and only
+                    UK landlines and mobiles: callers who withhold their number, or ring from anywhere else, aren't offered it. If they don't answer they
+                    are tried once more five minutes later. Agents who can only call colleagues are never asked to make a call back.</p>
+            @else
+                <p class="small muted">Callers who would rather not wait can press 1 to be called back when an agent is free, keeping their place in the queue. On the Pro plan.</p>
+            @endfeature
+        </div>
+
+        <div class="card">
             <h2>Agents</h2>
             <div class="field">
                 <label for="strategy">Who to ring</label>

@@ -18,6 +18,18 @@
         </div>
     @endunless
 
+    @unless (auth()->user()->isForwardOnly())
+        <div class="card">
+            <h2>Your status @if (auth()->user()->isDnd())<span class="pill warn">Do not disturb</span>@else<span class="pill">Available</span>@endif</h2>
+            <form method="POST" action="{{ route('my-status.update') }}" class="row">
+                @csrf @method('PATCH')
+                <input type="hidden" name="dnd" value="{{ auth()->user()->isDnd() ? 0 : 1 }}">
+                <button class="btn ghost small" type="submit">{{ auth()->user()->isDnd() ? 'Make me available' : 'Do not disturb' }}</button>
+                <span class="small muted">On do not disturb none of your phones ring: callers go to your voicemail, and ring groups and queues pass you by. You can still make calls. An admin can change this for you.</span>
+            </form>
+        </div>
+    @endunless
+
     @if ($queues->isNotEmpty())
         <div class="card">
             <h2>Your call queues</h2>

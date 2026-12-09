@@ -79,6 +79,7 @@ class AppServiceProvider extends ServiceProvider
         $this->bootTenancy();
         \App\Webhooks\Observers::register();
         \App\HubSpot\Observers::register();
+        \App\Teams\Observers::register();
 
         Mail::extend('graph', fn (array $config) => new GraphTransport(
             (string) $config['tenant_id'], (string) $config['client_id'], (string) $config['client_secret'],

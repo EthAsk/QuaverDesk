@@ -165,7 +165,7 @@ body.phone-app { min-height: 100vh; }
 .phone-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
 .phone-status { font-size: .9rem; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phone-window .flash { padding: 8px 10px; margin-bottom: 10px; }
-.phone-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 3px; margin-bottom: 10px; }
+.phone-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 3px; margin-bottom: 10px; }
 .phone-tabs button { border: 0; background: none; color: var(--muted); font: inherit; font-size: .82rem; font-weight: 600; padding: 4px 0; border-radius: 6px; cursor: pointer; }
 .phone-tabs button[aria-selected="true"] { background: var(--card); color: var(--accent); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 .phone-window .display { width: 100%; font-size: 1.25rem; font-variant-numeric: tabular-nums; text-align: center; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); margin-bottom: 2px; }
@@ -184,6 +184,7 @@ body.phone-app { min-height: 100vh; }
 .phone-window label { font-size: .82rem; }
 .phone-window select { padding: 6px 8px; font-size: .85rem; }
 .phone-window .contact { padding: 6px 0; font-size: .9rem; }
+#contact-results { max-height: 300px; overflow-y: auto; }
 .phone-legal { margin: 8px 0 0; text-align: center; font-size: .72rem; }
 @keyframes ring-pulse { 50% { box-shadow: 0 0 0 6px var(--accent-soft); } }
 @media (prefers-reduced-motion: reduce) { .phone-window .caller, .phone-dock[data-state="ringing"] { animation: none; } }
@@ -252,3 +253,5 @@ td audio { height: 34px; max-width: 260px; }
 .wb-person { border: 1px solid var(--line); border-left-width: 4px; border-radius: 8px; padding: 8px 10px; }
 .wb-person.wb-free { border-left-color: var(--ok, #2e9e6a); }
 .wb-person.wb-busy { border-left-color: var(--bad); }
+.wb-person.wb-dnd { border-left-color: var(--warn, #c98a1b); }
+.wb-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }

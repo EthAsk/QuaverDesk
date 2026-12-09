@@ -43,7 +43,7 @@ class TenantData
      */
     private const MODELS = [
         \App\Models\MonitorEvent::class, \App\Models\ApiCall::class, ApiToken::class, WebhookDelivery::class, WebhookEndpoint::class, DeskPhoneEvent::class, QueueCaller::class, Recording::class, Call::class, Acknowledgement::class, DeskPhone::class, PhoneNumber::class,
-        Receptionist::class, IvrMenu::class, RingGroup::class, CallQueue::class, Mailbox::class, Sound::class, SipTrunk::class, Setting::class, User::class,
+        Receptionist::class, IvrMenu::class, RingGroup::class, CallQueue::class, Mailbox::class, Sound::class, SipTrunk::class, Setting::class, \App\Models\Contact::class, User::class,
     ];
 
     /**
@@ -57,7 +57,7 @@ class TenantData
     }
 
     /** Never exported: passwords and keys that would let someone sign in or call as the company. */
-    private const SECRET_SETTINGS = ['licence_key', 'provisioning', 'hubspot', 'sso', 'scim'];
+    private const SECRET_SETTINGS = ['licence_key', 'provisioning', 'hubspot', 'teams', 'sso', 'scim'];
 
     public function __construct(
         private readonly Tenancy $tenancy,

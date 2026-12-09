@@ -27,6 +27,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WebhookController;
 use App\Http\Controllers\Admin\VoiceSettingsController;
 use App\Http\Controllers\CallLogController;
+use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\WallboardController;
 use App\Http\Controllers\InviteController;
@@ -97,6 +98,7 @@ Route::get('/manifest.webmanifest', ManifestController::class)->name('manifest')
 // auth.session: changing your password signs out your other sessions.
 Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::patch('/my-status', [DashboardController::class, 'status'])->name('my-status.update');
     Route::patch('/my-queues/{queue}', [DashboardController::class, 'queue'])->middleware('feature:call_queues')->name('my-queues.update');
     // Password is confirmed on entry so the two-factor buttons (POSTs) work straight away.
     Route::get('/security', SecurityController::class)->middleware('password.confirm')->name('security');
@@ -108,6 +110,15 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     // The wallboard used to be an admin page; old bookmarks still land on it.
     Route::redirect('/admin/wallboard', '/wallboard');
     Route::get('/calls', CallLogController::class)->name('calls');
+
+    Route::get('/contacts', [ContactController::class, 'index'])->name('contacts');
+    Route::post('/contacts', [ContactController::class, 'store'])->name('contacts.store');
+    Route::post('/contacts/import', [ContactController::class, 'import'])->middleware('throttle:10,1')->name('contacts.import');
+    Route::get('/contacts/export.csv', [ContactController::class, 'export'])->middleware('throttle:10,1')->name('contacts.export');
+    Route::get('/contacts/search', [ContactController::class, 'search'])->middleware('throttle:120,1')->name('contacts.search');
+    Route::get('/contacts/{contact}', [ContactController::class, 'edit'])->whereNumber('contact')->name('contacts.edit');
+    Route::put('/contacts/{contact}', [ContactController::class, 'update'])->whereNumber('contact')->name('contacts.update');
+    Route::delete('/contacts/{contact}', [ContactController::class, 'destroy'])->whereNumber('contact')->name('contacts.destroy');
 
     Route::get('/recordings', [RecordingController::class, 'index'])->name('recordings');
     Route::middleware('feature:ai_search')->group(function () {
@@ -143,6 +154,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             Route::patch('/users/{user}/mobile', [UserController::class, 'mobile'])->name('users.mobile');
             Route::patch('/users/{user}/type', [UserController::class, 'type'])->name('users.type');
             Route::patch('/users/{user}/calling', [UserController::class, 'calling'])->name('users.calling');
+            Route::patch('/users/{user}/status', [UserController::class, 'status'])->name('users.status');
             Route::patch('/users/{user}/voicemail', [UserController::class, 'voicemail'])->name('users.voicemail');
             Route::post('/users/{user}/confirm-mobile', [UserController::class, 'confirmMobile'])->middleware('throttle:5,1')->name('users.confirm-mobile');
             Route::patch('/users/{user}/reactivate', [UserController::class, 'reactivate'])->name('users.reactivate');
@@ -219,6 +231,13 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
                 Route::put('/sso/{provider}', [SsoSettingsController::class, 'update'])->whereIn('provider', ['microsoft', 'google'])->name('sso.update');
             });
 
+            Route::middleware('feature:teams')->group(function () {
+                Route::get('/teams', [\App\Http\Controllers\Admin\TeamsController::class, 'show'])->name('teams');
+                Route::put('/teams', [\App\Http\Controllers\Admin\TeamsController::class, 'update'])->name('teams.update');
+                Route::post('/teams/test', [\App\Http\Controllers\Admin\TeamsController::class, 'test'])->middleware('throttle:10,1')->name('teams.test');
+                Route::post('/teams/test-post', [\App\Http\Controllers\Admin\TeamsController::class, 'testPost'])->middleware('throttle:10,1')->name('teams.test-post');
+                Route::delete('/teams', [\App\Http\Controllers\Admin\TeamsController::class, 'forget'])->name('teams.forget');
+            });
             Route::middleware('feature:hubspot')->group(function () {
                 Route::get('/hubspot', [HubSpotController::class, 'show'])->name('hubspot');
                 Route::put('/hubspot', [HubSpotController::class, 'update'])->name('hubspot.update');
@@ -339,6 +358,8 @@ Route::prefix('webhooks/voice')->name('webhooks.voice.')->middleware(['carrier.s
     Route::post('/route', [VoiceController::class, 'route'])->name('route');
     Route::post('/after-dial', [VoiceController::class, 'afterDial'])->name('after-dial');
     Route::post('/queue', [VoiceController::class, 'queue'])->name('queue');
+    Route::post('/queue-callback-choice', [VoiceController::class, 'queueCallbackChoice'])->name('queue-callback-choice');
+    Route::post('/queue-callback', [VoiceController::class, 'queueCallback'])->name('queue-callback');
     Route::post('/transfer', [VoiceController::class, 'transfer'])->name('transfer');
     Route::post('/confirm-mobile', [VoiceController::class, 'confirmMobile'])->name('confirm-mobile');
     Route::post('/ivr-choice', [VoiceController::class, 'ivrChoice'])->name('ivr-choice');

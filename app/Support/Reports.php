@@ -93,12 +93,12 @@ class Reports
     {
         $rows = [];
         foreach (CallQueue::query()->orderBy('name')->get() as $queue) {
-            $r = ['name' => $queue->name, 'offered' => 0, 'answered' => 0, 'abandoned' => 0, 'overflowed' => 0, 'avg_wait' => 0, 'longest_wait' => 0, 'service_level' => null];
+            $r = ['name' => $queue->name, 'offered' => 0, 'answered' => 0, 'abandoned' => 0, 'overflowed' => 0, 'callbacks' => 0, 'callbacks_failed' => 0, 'avg_wait' => 0, 'longest_wait' => 0, 'service_level' => null];
             $waits = 0;
             $within = 0;
             $counted = 0;
             $callers = $queue->callers()->where('joined_at', '>=', $this->start->utc())->where('joined_at', '<=', $this->end->utc())
-                ->whereNotNull('outcome')->select(['joined_at', 'ended_at', 'outcome'])->cursor();
+                ->whereNotNull('outcome')->select(['joined_at', 'ended_at', 'outcome', 'callback_requested_at'])->cursor();
             foreach ($callers as $c) {
                 $wait = $c->ended_at ? max(0, (int) $c->joined_at->diffInSeconds($c->ended_at, true)) : 0;
                 $r['offered']++;
@@ -106,8 +106,12 @@ class Reports
                     QueueCaller::ANSWERED => $r['answered']++,
                     QueueCaller::ABANDONED => $r['abandoned']++,
                     QueueCaller::OVERFLOW => $r['overflowed']++,
+                    QueueCaller::CALLBACK_FAILED => $r['callbacks_failed']++,
                     default => null,
                 };
+                if ($c->callback_requested_at !== null) {
+                    $r['callbacks']++;
+                }
                 $waits += $wait;
                 $counted++;
                 $r['longest_wait'] = max($r['longest_wait'], $wait);

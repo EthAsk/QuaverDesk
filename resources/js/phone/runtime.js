@@ -483,6 +483,7 @@ export function boot(root) {
         ringTitle(who);
         setDockOpen(true);
         wireSession(s, tag);
+        nameCaller(s);
         s.on('peerconnection', () => attachAudio(s));
 
         ringer.start();
@@ -538,15 +539,84 @@ export function boot(root) {
     }
 
     root.querySelectorAll('[data-key]').forEach((btn) => btn.addEventListener('click', () => press(btn.dataset.key)));
-    // While transferring, a colleague's Call button picks them as the person to transfer to.
-    root.querySelectorAll('[data-dial]').forEach((btn) => btn.addEventListener('click', () => {
+    // While transferring, a Call button picks them as the person to transfer to.
+    function choose(number) {
         if (xfer === 'choosing') {
-            ui.number.value = btn.dataset.dial;
+            ui.number.value = number;
             render();
         } else {
-            placeCall(btn.dataset.dial);
+            placeCall(number);
         }
-    }));
+        // Back to the keypad, where the call's controls are.
+        root.querySelector('[data-tab="keypad"]').click();
+    }
+    root.querySelectorAll('[data-dial]').forEach((btn) => btn.addEventListener('click', () => choose(btn.dataset.dial)));
+
+    // ---- contacts ---------------------------------------------------------
+
+    async function askContacts(params) {
+        const res = await fetch(`${root.dataset.contactsUrl}?${new URLSearchParams(params)}`, {
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+        });
+        if (!res.ok) throw new Error('Contacts are unavailable.');
+        return res.json();
+    }
+
+    const element = (tag, className, text) => {
+        const el = document.createElement(tag);
+        el.className = className;
+        el.textContent = text;
+        return el;
+    };
+
+    const search = root.querySelector('#contact-search');
+    const results = root.querySelector('#contact-results');
+    let searchTimer = null;
+    let searched = 0; // only the latest search is shown
+
+    async function showContacts() {
+        const mine = ++searched;
+        let rows;
+        try {
+            const { contacts } = await askContacts({ q: search.value.trim() });
+            rows = contacts.flatMap((c) => Object.entries(c.numbers).map(([label, number]) => {
+                const row = element('div', 'contact', '');
+                const who = element('span', '', `${c.name} `);
+                who.append(element('span', 'muted small', `${label} ${number}`));
+                const call = element('button', 'btn ghost small', 'Call');
+                call.type = 'button';
+                call.addEventListener('click', () => choose(number));
+                row.append(who, call);
+                return row;
+            }));
+            if (!rows.length) rows = [element('p', 'muted small', 'No contacts found.')];
+        } catch (e) {
+            rows = [element('p', 'muted small', e.message)];
+        }
+        if (mine === searched) results.replaceChildren(...rows);
+    }
+
+    root.querySelector('[data-tab="contacts"]').addEventListener('click', showContacts);
+    search.addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(showContacts, 250);
+    });
+
+    // Your own contacts are only known to you, so the phone asks who the number is.
+    async function nameCaller(s) {
+        const number = s.remote_identity.uri.user || '';
+        if (names.has(number) || !/^\+?\d{7,15}$/.test(number)) return;
+        try {
+            const { name } = await askContacts({ number });
+            if (!name || session !== s || !incoming) return;
+            ui.callerName.textContent = name;
+            setStatus('ringing', `Incoming call · ${name}`);
+            ringTitle(name);
+        } catch {
+            // The number shows instead.
+        }
+    }
 
     ui.number.addEventListener('input', render);
     ui.number.addEventListener('keydown', (e) => {

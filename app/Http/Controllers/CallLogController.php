@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Call;
+use App\Models\Contact;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -19,6 +20,9 @@ class CallLogController extends Controller
             $query->where('user_id', $request->user()->id);
         }
 
-        return view('calls', ['calls' => $query->paginate(25)]);
+        $calls = $query->paginate(25);
+        $numbers = $calls->getCollection()->flatMap(fn (Call $c) => [$c->from, $c->to])->filter()->unique();
+
+        return view('calls', ['calls' => $calls, 'names' => Contact::namesFor($numbers, $request->user())]);
     }
 }

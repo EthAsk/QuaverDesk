@@ -8,6 +8,7 @@
 <nav class="phone-tabs" role="tablist" aria-label="Phone">
     <button type="button" role="tab" data-tab="keypad" aria-selected="true">Keypad</button>
     <button type="button" role="tab" data-tab="colleagues" aria-selected="false">Colleagues</button>
+    <button type="button" role="tab" data-tab="contacts" aria-selected="false">Contacts</button>
     <button type="button" role="tab" data-tab="settings" aria-selected="false">Settings</button>
 </nav>
 
@@ -53,6 +54,11 @@
     @empty
         <p class="muted small">No colleagues yet. An admin can add users.</p>
     @endforelse
+</section>
+
+<section data-panel="contacts" hidden>
+    <input type="text" id="contact-search" autocomplete="off" aria-label="Search contacts" placeholder="Search contacts">
+    <div id="contact-results" aria-live="polite"></div>
 </section>
 
 <section data-panel="settings" hidden>

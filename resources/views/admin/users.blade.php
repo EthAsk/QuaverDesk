@@ -63,6 +63,15 @@
                                 </select>
                             </form>
                         @endunless
+                        @unless ($u->isForwardOnly())
+                            <form method="POST" action="{{ route('admin.users.status', $u) }}" class="row" style="margin-bottom:6px">
+                                @csrf @method('PATCH')
+                                <select name="dnd" aria-label="Status of {{ $u->name }}" data-autosubmit>
+                                    <option value="0" @selected(! $u->isDnd())>Available</option>
+                                    <option value="1" @selected($u->isDnd())>Do not disturb</option>
+                                </select>
+                            </form>
+                        @endunless
                         @if ($u->mailbox_id)
                             <form method="POST" action="{{ route('admin.users.voicemail', $u) }}" class="row">
                                 @csrf @method('PATCH')
